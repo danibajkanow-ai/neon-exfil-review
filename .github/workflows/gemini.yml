@@ -1,7 +1,5 @@
 name: Gemini рисует по пометкам
 on:
-  schedule:
-    - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
       note:

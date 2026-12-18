@@ -27,4 +27,4 @@ Claude забирает файлы из `inbox/`, ставит их на уро�
 
 ## Автоматический Gemini (GitHub Actions)
 
-`.github/workflows/gemini.yml` раз в 2 часа (и по кнопке Run workflow) запускает `agent/gemini_worker.py`: берёт открытые пометки «Кто правит» = Flow со способом «дорисовать на кадре» или «новый тайл», рисует через Gemini API и кладёт результат в `inbox/`. Нужен секрет репозитория `GEMINI_API_KEY`. Модель можно сменить переменной репозитория `GEMINI_IMAGE_MODEL`.
+`.github/workflows/gemini.yml` по кнопке Run workflow (расписание выключено: рисующие модели Gemini API работают только с оплатой) запускает `agent/gemini_worker.py`: берёт открытые пометки «Кто правит» = Flow со способом «дорисовать на кадре» или «новый тайл», рисует через Gemini API и кладёт результат в `inbox/`. Нужен секрет репозитория `GEMINI_API_KEY`. Модель можно сменить переменной репозитория `GEMINI_IMAGE_MODEL`.
