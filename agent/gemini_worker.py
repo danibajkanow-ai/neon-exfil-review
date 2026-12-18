@@ -29,7 +29,10 @@ def notes():
                         box=[int(float(v.replace(',', '.') or 0)) for v in r[10:14]], who=r[17].strip(), mode=r[18].strip().lower(), orig=r[19]))
     return out
 
-def drive(file_id): return Image.open(io.BytesIO(get('https://drive.google.com/uc?export=download&id=' + file_id)))
+def drive(file_id):      # файл должен быть открыт по ссылке на чтение
+    b = get('https://drive.usercontent.google.com/download?id=%s&export=download&confirm=t' % file_id)
+    if b[:15].lstrip().lower().startswith((b'<!doctype', b'<html')): raise RuntimeError('Диск не отдал файл %s — он не открыт по ссылке' % file_id)
+    return Image.open(io.BytesIO(b))
 
 def b64png(im):
     b = io.BytesIO(); im.save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
