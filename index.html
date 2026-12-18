@@ -1,0 +1,320 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Просмотр уровней</title>
+<meta name="claude:search" content="Просмотрщик уровней игры с пометками и отчётами, хранящимися в таблице Google. Кадр уровня можно двигать и приближать, обводить проблемные места и оставлять комментарии; люди и нейросети пишут под пометкой отчёт об исправлении и прикладывают картинки, которые ложатся в папку Google Диска. Похоже на трекер задач поверх карты уровня.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0f16;--panel:#111a24;--line:#223142;--ink:#e6eef6;--mute:#8aa0b4;--acc:#ff3d7f;--cy:#35e0ff;--ok:#3ddc97;--rv:#ffc24a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));padding-top:calc(8px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font:700 22px/1.05 Rajdhani,Inter,sans-serif;margin:0 8px 0 0;letter-spacing:.02em}
+select,button,textarea,input{font:inherit;color:inherit}
+select,button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:#16222f;padding:0 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sp{flex:1}
+.hint{color:var(--mute);font-size:13px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+#view{position:relative;overflow:hidden;touch-action:none;cursor:grab;background:#05080c}
+#view.sel{cursor:crosshair}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+.r{position:absolute;border:calc(2px / var(--s,1)) solid var(--acc);background:rgba(255,61,127,.12);border-radius:calc(3px / var(--s,1))}
+.r.review{border-color:var(--rv);background:rgba(255,194,74,.1)}
+.r.done{border-color:var(--ok);background:rgba(61,220,151,.08)}
+.r.hot{border-color:var(--cy);background:rgba(53,224,255,.18)}
+.r.draft{border-style:dashed;border-color:var(--cy)}
+.r b{position:absolute;left:0;top:0;transform:translateY(-100%) scale(calc(1 / var(--s,1)));transform-origin:0 100%;background:var(--acc);color:#fff;font:700 13px/1 Inter,sans-serif;padding:4px 7px;border-radius:5px 5px 5px 0;white-space:nowrap}
+.r.review b{background:var(--rv);color:#2a1e00}.r.done b{background:var(--ok);color:#06221a}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#form{padding:14px 16px;border-bottom:1px solid var(--line)}
+h2,.lh{font:700 17px Rajdhani,Inter,sans-serif;margin:0 0 6px;letter-spacing:.03em}
+textarea,input[type=text]{width:100%;border-radius:8px;border:1px solid var(--line);background:#0b131c;padding:9px 10px;font-size:16px}
+textarea{min-height:84px;resize:vertical}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.row button{flex:1}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+#list{overflow:auto;flex:1;padding:12px 16px 24px}
+details.how{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px;background:#0d1620}
+details.how summary{cursor:pointer;font-weight:600}
+details.how ol{margin:8px 0 4px;padding-left:20px;color:var(--mute);font-size:14px}
+details.how code{color:var(--cy)}
+.n{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#0f1822}
+.n.hot{border-color:var(--cy)}
+.n .t{white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+.n .m{color:var(--mute);font-size:13px;margin-top:4px}
+.n .k{display:inline-block;font-weight:700;color:var(--acc);margin-right:6px}
+.n.review .k{color:var(--rv)}.n.done .k{color:var(--ok)}
+.n.done .t{color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;border-radius:20px;margin-left:6px;vertical-align:1px;background:#2a1220;color:var(--acc)}
+.review .tag{background:#2e2410;color:var(--rv)}.done .tag{background:#0f2a1f;color:var(--ok)}
+canvas.crop{display:block;width:100%;height:auto;margin-top:8px;border-radius:6px;background:#05080c;cursor:pointer}
+.a{margin-top:8px;padding:8px 10px;border-left:3px solid var(--cy);background:#0b1a24;border-radius:0 6px 6px 0;font-size:14px}
+.a .who{font-weight:600;color:var(--cy);font-size:13px}
+.a .who span{color:var(--mute);font-weight:400}
+.a .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-top:6px}
+.pics a{display:block}.pics img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px;border:1px solid var(--line);background:#05080c}
+.n .row button{min-height:36px;font-size:13px}
+.rep{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.rep label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);cursor:pointer}
+.rep input[type=file]{font-size:13px;color:var(--mute);max-width:100%}
+.err{color:var(--acc);font-size:13px;margin-top:6px}
+.empty{color:var(--mute);padding:8px 0}
+.flt{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.flt button{min-height:34px;font-size:13px;padding:0 10px}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}.hint{display:none}}
+.cands{margin-top:8px;font-size:13px;color:var(--mute)}
+.cands .lh2{margin:2px 0 6px}
+.mode{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:14px}.mode label{flex:1 1 30%;min-width:96px;text-align:center;display:flex;gap:6px;align-items:center;justify-content:center;padding:8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.mode label:has(input:checked){border-color:var(--cy);color:var(--cy)}
+.cands summary{cursor:pointer;padding:6px 2px;list-style:none}.cands summary::-webkit-details-marker{display:none}.cands summary u{color:var(--cy);text-decoration:none;margin-left:6px}
+#form{overflow:auto}@media(max-width:760px){#form{max-height:100%}}
+.cands label{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border-radius:8px;cursor:pointer;min-height:32px}
+.cands label:hover{background:#0f1b27}
+.cands input{margin-top:3px}
+.cands b{color:var(--fg,#e8eef5);font-weight:600}
+.cands .w{color:var(--cy)}
+.tpl{font-size:13px;color:var(--mute);margin:6px 0}
+.tpl b{color:var(--cy);font-weight:600}
+</style>
+
+<header>
+  <h1>NEON EXFIL · уровни</h1>
+  <select id="lvl" aria-label="Уровень"></select>
+  <button id="mode" title="Выделить область (или держи Shift)">Выделить</button>
+  <button id="fit">Весь уровень</button>
+  <span class="hint">Колесо — масштаб, тяни — двигать. «Выделить» или Shift + тянуть — новая пометка.</span>
+  <span class="sp"></span>
+  <span id="st" class="hint"></span>
+</header>
+<main>
+  <div id="view"><div id="load">Загрузка кадра…</div><div id="stage"><img id="img" alt="Кадр уровня"><div id="marks"></div></div></div>
+  <aside>
+    <form id="form" hidden>
+      <h2>Новая пометка</h2>
+      <textarea id="txt" placeholder="Что не так и как исправить?"></textarea>
+      <div class="mode" id="mode"><label><input type="radio" name="mode" value="frame" checked> Дорисовать на кадре</label><label><input type="radio" name="mode" value="tile"> Доработать тайл</label><label><input type="radio" name="mode" value="new"> Новый тайл</label></div>
+      <div class="row"><button type="button" id="cancel">Отмена</button><button type="submit" class="pri" id="save">Сохранить</button></div>
+      <div id="cands" class="cands"></div>
+    </form>
+    <div id="list">
+      <details class="how" id="how">
+        <summary>Как работать с пометками (и для нейросетей)</summary>
+        <ol>
+          <li>Это публичная копия: она только читает таблицу, а новую пометку выдаёт готовой строкой для листа «Пометки». Готовые файлы агент кладёт в папку inbox/ репозитория neon-exfil-review (правила — в README). Обведи место, напиши задачу и выбери, как править: «Дорисовать на кадре» — Claude приложит чистый кадр и маску в полном размере (колонка T), нейросеть дорисует внутри маски, Claude наложит результат на уровень; «Доработать тайл» — перерисовать уже установленный тайл по его шаблону; «Новый тайл» — нарисовать новый элемент размером с выделение (например, длинный бесшовный тайл дороги), Claude поставит его в сцену. Страница сама найдёт, какие тайлы там стоят, и отметит главный (можно выбрать другой). Вырезка места загрузится на Диск.</li>
+          <li>Всё лежит на Google Диске, в папке «NEON EXFIL — задания для агентов»: таблица <b>«NEON EXFIL — пометки уровней»</b>, вырезки и комплект <code>ch5_spire_kit.zip</code> (нынешние рисунки и трафареты).</li>
+          <li>Рисующая нейросеть (Flow, Gemini) берёт пометки, где «Кто правит» = Flow: читает задачу и вырезку, берёт из комплекта файл и шаблон из колонки «Тайл и шаблон», перерисовывает в том же размере и кладёт в папку <code>fix_&lt;уровень&gt;_&lt;№&gt;_&lt;имя файла&gt;.png</code>. Потом пишет строку в лист «Отчёты».</li>
+          <li>Claude ставит исправленный рисунок в сцену, перерисовывает уровень и пишет отчёт с картинкой «после». Пометки, где «Кто правит» = Claude (каркас Блендера), он исправляет сам.</li>
+          <li>Галочка «Исправлено, на проверку» ставит статус «на проверке». Закрываешь пометку ты кнопкой «Готово». Ничего не удалять: ни строки, ни файлы.</li>
+        </ol>
+      </details>
+      <div class="lh">Пометки</div>
+      <div class="row" style="margin:0 0 10px"><a id="sheet" href="https://docs.google.com/spreadsheets/d/1aa0JZYS3xaTuVA5fhl6hlz88-fa86G_IvEuhduoij_I/edit" target="_blank" rel="noopener" style="color:var(--cy)">Открыть таблицу</a><span class="sp"></span><button id="refresh" type="button" style="min-height:34px;font-size:13px">Обновить</button></div>
+      <div class="flt"><button data-f="open" class="on">Открытые</button><button data-f="review">На проверке</button><button data-f="done">Готовые</button><button data-f="all">Все</button></div>
+      <div id="items"><div class="empty">Подключаюсь к хранилищу…</div></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+// Публичная копия: таблица читается по ссылке (gviz CSV), запись — только в саму таблицу
+(function(){
+function csv(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!='\r')f+=c}
+  if(f||r.length){r.push(f);R.push(r)}return R}
+const RO={message:'публичная копия только читает — пометку или отчёт впиши в таблицу (ссылка «Открыть таблицу»)'};
+const shim={listTools:async()=>({fileArgs:false}),
+  callTool:async(srv,tool,inp)=>{
+    if(tool==='get_values'){const[sh,rg]=inp.range.split('!');
+      const u=`https://docs.google.com/spreadsheets/d/${inp.spreadsheetId}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(sh)}&range=${rg}`;
+      const r=await fetch(u);if(!r.ok)throw{message:'таблица закрыта — нужен доступ «все, у кого есть ссылка»'};
+      const v=csv(await r.text()).filter(x=>x.some(c=>c!==''));return{payload:{values:v}}}
+    throw RO}};
+window.claude={use:async()=>shim};
+})();
+</script>
+<script src="tiles_ch5_spire.js"></script><script>
+{
+const SHEET='1aa0JZYS3xaTuVA5fhl6hlz88-fa86G_IvEuhduoij_I',FOLDER='1m2Klo3pBic1G6R0Fb7UnDwVk-r_1EQnT',GS='Google Sheets',GD='Google Drive';
+const LEVELS=[{id:'ch5_spire',name:'Глава 5 — Шпиль (Блендер)',src:'spire.webp',w:5760,h:5760,pxh:90,g1:62.5}];
+const ST={'открыта':'open','на проверке':'review','готово':'done'},STR={open:'открыта',review:'на проверке',done:'готово'};
+const $=s=>document.querySelector(s);
+const view=$('#view'),stage=$('#stage'),img=$('#img'),marks=$('#marks'),items=$('#items'),form=$('#form'),txt=$('#txt'),st=$('#st');
+let L=LEVELS[0],s=1,tx=0,ty=0,sel=false,draft=null,notes=[],reps=[],filter='open',hot=null,mcp=null,pending=false,openRep=null,busy=false;
+const thumbs={};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mem={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+$('#lvl').innerHTML=LEVELS.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('');
+function apply(){stage.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;stage.style.setProperty('--s',s)}
+function fit(){const r=view.getBoundingClientRect();s=Math.min(r.width/L.w,r.height/L.h);tx=(r.width-L.w*s)/2;ty=(r.height-L.h*s)/2;apply()}
+function zoomAt(f,cx,cy){const ns=Math.min(4,Math.max(.05,s*f));tx=cx-(cx-tx)*ns/s;ty=cy-(cy-ty)*ns/s;s=ns;apply()}
+function load(){img.onload=()=>{$('#load').hidden=true;fit();render(true)};$('#load').hidden=false;img.src=L.src;stage.style.width=L.w+'px';stage.style.height=L.h+'px';render(true)}
+const toImg=(cx,cy)=>{const r=view.getBoundingClientRect();return[(cx-r.left-tx)/s,(cy-r.top-ty)/s]};
+const g=n=>Math.round(n*10)/10;
+const game=n=>({gx:g(n.x/L.pxh),gy:g(L.g1-(n.y+n.h)/L.pxh),gw:g(n.w/L.pxh),gh:g(n.h/L.pxh)});
+const two=n=>String(n).padStart(2,'0');
+const stamp=()=>{const d=new Date();return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`};
+
+// ---- таблица Google: чтение и запись
+const vals=p=>{const c=p&&(p.content||p);return Array.isArray(c?.values)?c.values:[]};
+async function call(server,tool,input){const r=await mcp.callTool(server,tool,input,{cache:false});return r.payload}
+async function readAll(){const[a,b]=await Promise.all([call(GS,'get_values',{spreadsheetId:SHEET,range:'Пометки!A2:S'}),call(GS,'get_values',{spreadsheetId:SHEET,range:'Отчёты!A2:F'})]);
+  notes=vals(a).map((r,i)=>({row:i+2,num:+r[0],level:r[1]||'',text:r[2]||'',status:ST[String(r[3]||'').trim().toLowerCase()]||'open',reply:r[4]||'',crop:r[5]||'',x:+r[10],y:+r[11],w:+r[12],h:+r[13],created:r[14]||'',tile:r[16]||'',who:r[17]||'',mode:r[18]||''})).filter(n=>n.num&&isFinite(n.x));
+  reps=vals(b).map(r=>({num:+r[0],author:r[1]||'',text:r[2]||'',images:String(r[3]||'').split(',').map(x=>x.trim()).filter(Boolean),when:r[4]||''})).filter(r=>r.num);
+  st.textContent='Обновлено '+stamp().slice(11)}
+async function refresh(){if(!mcp)return;try{await readAll();render()}catch(e){st.textContent='Таблица не читается: '+(e.code||e.message||e)}}
+async function setStatus(n,code){const p=await call(GS,'get_values',{spreadsheetId:SHEET,range:'Пометки!A2:A'});const i=vals(p).findIndex(r=>+r[0]===n.num);if(i<0)throw{message:'строка пометки не найдена'};
+  await call(GS,'update_values',{spreadsheetId:SHEET,range:`Пометки!D${i+2}`,values:[[STR[code]]]})}
+const fileB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
+const driveId=s=>(String(s).match(/\/d\/([\w-]{20,})/)||String(s).match(/id=([\w-]{20,})/)||[])[1];
+async function thumb(id){if(thumbs[id])return thumbs[id];thumbs[id]=(async()=>{const r=await mcp.callTool(GD,'download_file_content',{fileId:id},{cache:{staleTime:600000}});
+  for(const b of r.content||[]){if(b.type==='image'&&b.data)return`data:${b.mimeType||'image/png'};base64,${b.data}`;const rs=b.resource;if(rs&&rs.blob)return`data:${rs.mimeType||'image/png'};base64,${rs.blob}`}
+  const c=r.payload||{};const d=c.content&&c.content!=='(file sent separately)'?c.content:'';if(d)return`data:${c.mimeType||'image/png'};base64,${d}`;throw 0})();thumbs[id].catch(()=>delete thumbs[id]);return thumbs[id]}
+let fileArgs=null;async function canFile(){if(fileArgs===null){try{fileArgs=!!(await mcp.listTools()).fileArgs}catch(e){fileArgs=false}}return fileArgs}
+
+// ---- что стоит под выделением (карта тайлов сцены, tiles_<уровень>.js)
+function candidates(d){const T=(window.TILES||{})[L.id];if(!T)return[];const aS=d.w*d.h,best={};
+  for(const[x,y,w,h,dep,i]of T.tiles){const ox=Math.min(x+w,d.x+d.w)-Math.max(x,d.x),oy=Math.min(y+h,d.y+d.h)-Math.max(y,d.y);if(ox<=0||oy<=0)continue;
+    const ov=ox*oy,src=T.src[i],sc=(ov/aS+.3*(ov/(w*h))*Math.min(1,w*h/aS*4))*(src.who==='claude'?.6:1)*(1+Math.max(0,4-dep)*.03);
+    if(!best[i]||best[i].sc<sc)best[i]={sc,src,cov:ov/aS}}
+  return Object.values(best).sort((a,b)=>b.sc-a.sc).slice(0,5)}
+const WHO={flow:'Flow',claude:'Claude'};
+function tileLine(c){const s=c.src,K=((window.TILES||{})[L.id]||{}).kit||{},f=p=>K[p]?`${p} [${K[p]}]`:p;return`${s.label} | файлы: ${s.files.map(f).join(', ')||'—'} | шаблон: ${s.tpl?f(s.tpl):'нет, образец — сам файл'}`}
+let cands=[];
+function showCands(){const box=$('#cands');cands=draft?candidates(draft):[];
+  box.innerHTML=cands.length?`<details><summary>Тайл: <b id="cpick">${esc(cands[0].src.label)}</b><u>сменить ▾</u></summary><div class="lh2">Под выделением — выбран главный, можно поменять:</div>`+cands.map((c,i)=>`<label><input type="radio" name="cand" value="${i}"${i?'':' checked'}><span><b>${esc(c.src.label)}</b><br>${esc(c.src.tpl?('шаблон '+c.src.tpl.split('/').pop()):c.src.files[0]?.split('/').pop()||'')} · правит <span class="w">${WHO[c.src.who]}</span></span></label>`).join('')+'</details>':'';
+  box.onchange=e=>{const c=cands[+e.target.value];if(c)$('#cpick').textContent=c.src.label}}
+const curMode=()=>form.querySelector('input[name=mode]:checked')?.value||'frame';
+const MODE={frame:'дорисовать на кадре',tile:'доработать тайл',new:'новый тайл'};
+function cropBox(d){const pad=Math.max(d.w,d.h)*.35+60;return[Math.max(0,d.x-pad),Math.max(0,d.y-pad),Math.min(L.w,d.x+d.w+pad),Math.min(L.h,d.y+d.h+pad)].map(Math.round)}
+function cropCanvas(d,kind){const[x0,y0,x1,y1]=cropBox(d),k=Math.min(1,1000/(x1-x0));      // kind: mark — с рамкой, clean — чистый кадр, mask — белое выделение на чёрном
+  const c=document.createElement('canvas');c.width=Math.round((x1-x0)*k);c.height=Math.round((y1-y0)*k);const cx=c.getContext('2d');
+  if(kind==='mask'){cx.fillStyle='#000';cx.fillRect(0,0,c.width,c.height);cx.fillStyle='#fff';cx.fillRect((d.x-x0)*k,(d.y-y0)*k,d.w*k,d.h*k);return c}
+  cx.drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);
+  if(kind==='mark'){cx.strokeStyle='#ff3d7f';cx.lineWidth=4;cx.strokeRect((d.x-x0)*k,(d.y-y0)*k,d.w*k,d.h*k)}return c}
+async function uploadCanvas(c,name,type){const fa=await canFile();let blob,q=.9,sh=c;
+  for(;;){blob=await new Promise(ok=>sh.toBlob(ok,type,q));if(fa||blob.size<650e3||sh.width<300)break;const t=document.createElement('canvas');t.width=Math.round(sh.width*.75);t.height=Math.round(sh.height*.75);t.getContext('2d').drawImage(sh,0,0,t.width,t.height);sh=t;q=.82}
+  const body=fa?{$file:{data:blob,name,type}}:await fileB64(blob);
+  const p=await call(GD,'create_file',{title:name,parentId:FOLDER,contentMimeType:type,disableConversionToGoogleType:true,base64Content:body});
+  return p?.id?`${name} (https://drive.google.com/file/d/${p.id}/view)`:name}
+async function uploadCrop(d,name,mode){const base=name.replace(/\.(png|jpg)$/,'');const out=[await uploadCanvas(cropCanvas(d,'mark'),base+'.jpg','image/jpeg')];
+      // чистый кадр и маску в полном размере из исходного рендера кладёт Claude (колонка T)
+  return out.join(', ')}
+
+// ---- просмотр
+view.addEventListener('wheel',e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const P=new Map();let drag=null,pinch=null;
+view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);
+  if(P.size===2){drag=null;if(draft&&draft.live)draft=null;const[a,b]=[...P.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s};drawMarks();return}
+  if(sel||e.shiftKey){const[x,y]=toImg(e.clientX,e.clientY);draft={x,y,w:0,h:0,live:true,ox:x,oy:y};form.hidden=true;drawMarks()}
+  else{drag={x:e.clientX,y:e.clientY,tx,ty};view.style.cursor='grabbing'}});
+view.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch&&P.size===2){const[a,b]=[...P.values()],r=view.getBoundingClientRect();const d=Math.hypot(a[0]-b[0],a[1]-b[1]);zoomAt(pinch.s*d/pinch.d/s,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);return}
+  if(draft&&draft.live){const[x,y]=toImg(e.clientX,e.clientY);draft.x=Math.min(x,draft.ox);draft.y=Math.min(y,draft.oy);draft.w=Math.abs(x-draft.ox);draft.h=Math.abs(y-draft.oy);drawDraft()}
+  else if(drag){tx=drag.tx+e.clientX-drag.x;ty=drag.ty+e.clientY-drag.y;apply()}});
+const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;view.style.cursor='';drag=null;
+  if(draft&&draft.live){draft.live=false;if(draft.w*s<8||draft.h*s<8){draft=null;drawMarks();return}
+    const c=v=>Math.max(0,Math.round(v));draft.x=c(draft.x);draft.y=c(draft.y);draft.w=Math.min(L.w-draft.x,c(draft.w));draft.h=Math.min(L.h-draft.y,c(draft.h));
+    form.hidden=false;showCands();txt.focus();drawMarks()}};
+view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
+$('#mode').onclick=()=>{sel=!sel;$('#mode').classList.toggle('on',sel);view.classList.toggle('sel',sel)};
+$('#fit').onclick=fit;$('#refresh').onclick=refresh;
+$('#lvl').onchange=e=>{L=LEVELS.find(l=>l.id===e.target.value);load()};
+$('#cancel').onclick=()=>{draft=null;form.hidden=true;txt.value='';$('#cands').innerHTML='';drawMarks()};
+document.querySelectorAll('.flt button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.flt button').forEach(x=>x.classList.toggle('on',x===b));render(true)});
+try{if(!localStorage.getItem('howSeen2')){$('#how').open=true;localStorage.setItem('howSeen2','1')}}catch(e){}
+
+function rect(n,cls,label){return`<div class="r ${cls}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px"${n.num?` data-n="${n.num}"`:''}>${label?`<b>${esc(label)}</b>`:''}</div>`}
+function drawDraft(){const el=marks.querySelector('.draft');if(el){el.style.left=draft.x+'px';el.style.top=draft.y+'px';el.style.width=draft.w+'px';el.style.height=draft.h+'px'}else drawMarks()}
+function drawMarks(){marks.innerHTML=notes.filter(n=>n.level===L.id).map(n=>rect(n,n.status+(n.num===hot?' hot':''),'#'+n.num)).join('')+(draft?rect(draft,'draft',''):'')}
+function pic(name){const id=driveId(name);if(!id)return`<a class="hint">${esc(name)}</a>`;return`<a href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener"><img data-drive="${esc(id)}" alt="${esc(name)}"></a>`}
+function card(n){const G=game(n),rs=reps.filter(r=>r.num===n.num);
+  const repHtml=rs.map(r=>`<div class="a"><div class="who">${esc(r.author||'Без имени')} <span>· ${esc(r.when)}</span></div><div class="tx">${esc(r.text)}</div>${r.images.length?`<div class="pics">${r.images.map(pic).join('')}</div>`:''}</div>`).join('');
+  const reply=n.reply?`<div class="a"><div class="who">Claude <span>· ответ</span></div><div class="tx">${esc(n.reply)}</div></div>`:'';
+  const fm=openRep===n.num?`<form class="rep" data-n="${n.num}">
+      <input type="text" name="who" placeholder="Кто (Flow, Gemini, Claude, имя)" value="${esc(mem.get('who'))}" aria-label="Кто">
+      <textarea name="text" placeholder="Что исправлено, какие файлы сделаны" style="margin-top:6px" aria-label="Отчёт"></textarea>
+      <div class="row"><input type="file" name="pics" accept="image/png,image/jpeg,image/webp" multiple aria-label="Картинки"></div>
+      <div class="row"><label><input type="checkbox" name="fixed" checked> Исправлено, на проверку</label></div>
+      <div class="row"><button type="button" data-act="rcancel">Отмена</button><button type="submit" class="pri">Сохранить отчёт</button></div><div class="err" hidden></div></form>`:'';
+  return`<div class="n ${n.status} ${n.num===hot?'hot':''}" id="note-${n.num}" data-n="${n.num}">
+    <div class="t" data-act="go"><span class="k">#${n.num}</span>${esc(n.text)}<span class="tag">${STR[n.status]}</span></div>
+    <div class="m">x ${G.gx}–${g(G.gx+G.gw)} H · высота ${G.gy}–${g(G.gy+G.gh)} H · ${esc(n.created)}</div>
+    ${n.tile?`<div class="tpl">${esc(n.tile.split(' | ')[0])}${n.tile.includes('шаблон: r2g')?` · шаблон <b>${esc(n.tile.split('шаблон: ')[1].split('/').pop())}</b>`:''}${n.who?` · правит <b>${esc(n.who)}</b>`:''}</div>`:''}${n.mode?`<div class="tpl">как: <b>${esc(n.mode)}</b></div>`:''}
+    <canvas class="crop" data-act="go" data-c="${n.num}"></canvas>
+    ${reply}${repHtml}${fm}
+    <div class="row">${openRep===n.num?'':'<button data-act="rep">Написать отчёт</button>'}<button data-act="st">${n.status==='done'?'Вернуть в работу':'Готово'}</button></div></div>`}
+function drawCrops(){if(!img.complete||!img.naturalWidth)return;items.querySelectorAll('canvas.crop').forEach(c=>{const n=notes.find(x=>x.num===+c.dataset.c);if(!n)return;
+  const pad=Math.max(n.w,n.h)*.35+40,x0=Math.max(0,n.x-pad),y0=Math.max(0,n.y-pad),x1=Math.min(L.w,n.x+n.w+pad),y1=Math.min(L.h,n.y+n.h+pad),cw=640,k=cw/(x1-x0);
+  c.width=cw;c.height=Math.min(Math.round((y1-y0)*k),520);c.getContext('2d').drawImage(img,x0,y0,x1-x0,c.height/k,0,0,cw,c.height);
+  const cx=c.getContext('2d');cx.strokeStyle='#ff3d7f';cx.lineWidth=3;cx.strokeRect((n.x-x0)*k,(n.y-y0)*k,n.w*k,n.h*k)})}
+function loadThumbs(){items.querySelectorAll('img[data-drive]:not([src])').forEach(im=>thumb(im.dataset.drive).then(u=>{im.src=u}).catch(()=>{const a=im.parentElement;a.textContent=im.alt||'картинка на Диске';a.className='hint'}))}
+function render(force){drawMarks();if(!mcp)return;
+  if(!force&&items.contains(document.activeElement)&&document.activeElement.matches('input,textarea')){pending=true;return}
+  pending=false;const list=notes.filter(n=>n.level===L.id&&(filter==='all'||n.status===filter));
+  items.innerHTML=list.length?list.map(card).join(''):`<div class="empty">${filter==='open'?'Открытых пометок нет. Включи «Выделить» и обведи проблемное место.':'Здесь пока пусто.'}</div>`;
+  drawCrops();loadThumbs()}
+items.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!(items.contains(document.activeElement)&&document.activeElement.matches('input,textarea')))render()},0));
+function focusNote(n){const r=view.getBoundingClientRect();s=Math.min(2,Math.max(.12,Math.min(r.width/(n.w*1.8),r.height/(n.h*1.8))));tx=r.width/2-(n.x+n.w/2)*s;ty=r.height/2-(n.y+n.h/2)*s;apply()}
+items.addEventListener('click',async e=>{const c=e.target.closest('.n');if(!c)return;const n=notes.find(x=>x.num===+c.dataset.n);if(!n)return;const act=e.target.closest('[data-act]')?.dataset.act;
+  if(act==='go'){hot=n.num;focusNote(n);drawMarks();items.querySelectorAll('.n.hot').forEach(x=>x.classList.remove('hot'));c.classList.add('hot');return}
+  if(act==='rep'){openRep=n.num;render(true);items.querySelector('.rep textarea')?.focus();return}
+  if(act==='rcancel'){openRep=null;render(true);return}
+  if(act==='st'){const b=e.target;b.disabled=true;try{await setStatus(n,n.status==='done'?'open':'done');await refresh()}catch(err){st.textContent='Не сохранилось: '+(err.code||err.message||err);b.disabled=false}}});
+items.addEventListener('submit',async e=>{const f=e.target.closest('form.rep');if(!f)return;e.preventDefault();const n=notes.find(x=>x.num===+f.dataset.n);if(!n)return;
+  const who=f.who.value.trim(),text=f.text.value.trim(),er=f.querySelector('.err'),btn=f.querySelector('button[type=submit]');
+  if(!text){er.textContent='Напиши, что исправлено.';er.hidden=false;return}
+  btn.disabled=true;er.hidden=true;mem.set('who',who);const links=[];
+  try{const files=[...(f.pics.files||[])].slice(0,8);
+    for(let i=0;i<files.length;i++){const fl=files[i];if(fl.size>15e6)throw{message:fl.name+' больше 15 МБ'};btn.textContent=`Загружаю на Диск ${i+1}/${files.length}…`;
+      const ext=(fl.name.match(/\.\w+$/)||['.png'])[0].toLowerCase(),name=`fix_${n.level}_${two(n.num)}_${Date.now().toString(36)}_${i+1}${ext}`;
+      const mt=fl.type||'image/png';let body;if(await canFile())body={$file:{data:fl,name,type:mt}};else{if(fl.size>700e3)throw{message:fl.name+': без файлового канала можно до 700 КБ'};body=await fileB64(fl)}
+      const p=await call(GD,'create_file',{title:name,parentId:FOLDER,contentMimeType:mt,disableConversionToGoogleType:true,base64Content:body});
+      const id=(p?.content||p)?.id;links.push(id?`${name} (https://drive.google.com/file/d/${id}/view)`:name)}
+    btn.textContent='Записываю в таблицу…';
+    await call(GS,'append_values',{spreadsheetId:SHEET,range:'Отчёты!A1',values:[[n.num,who||'Без имени',text,links.join(', '),stamp(),f.fixed.checked?'да':'нет']]});
+    if(f.fixed.checked&&n.status==='open')await setStatus(n,'review');
+    openRep=null;await refresh()}
+  catch(err){er.textContent='Не сохранилось: '+(err.code||err.message||err);er.hidden=false;btn.disabled=false;btn.textContent='Сохранить отчёт'}});
+marks.addEventListener('click',e=>{const r=e.target.closest('.r[data-n]');if(!r)return;hot=+r.dataset.n;const n=notes.find(x=>x.num===hot);if(n&&filter!=='all'&&n.status!==filter){filter='all';document.querySelectorAll('.flt button').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'))}render(true);items.querySelector('.n.hot')?.scrollIntoView({block:'nearest'})});
+form.onsubmit=async e=>{e.preventDefault();const t=txt.value.trim();if(!t||!draft||!mcp)return;$('#save').disabled=true;
+  try{await readAll();const num=notes.reduce((m,n)=>Math.max(m,n.num||0),0)+1,G=game(draft);
+    const pick=cands[+(form.querySelector('input[name=cand]:checked')?.value||0)];
+    const all=cands.map((c,i)=>`${i+1}) ${c.src.label} — ${Math.round(c.cov*100)}%`).join('; ');
+    let crop=`review_${L.id}_${two(num)}.jpg`;$('#save').textContent='Загружаю вырезку…';try{crop=await uploadCrop(draft,crop,curMode())}catch(e){st.textContent='Вырезка не загрузилась: '+(e.code||e.message||e)}
+    $('#save').textContent='Записываю…';
+    await call(GS,'append_values',{spreadsheetId:SHEET,range:'Пометки!A1',values:[[num,L.id,t,'открыта','',crop,G.gx,g(G.gx+G.gw),G.gy,g(G.gy+G.gh),draft.x,draft.y,draft.w,draft.h,stamp(),all,pick?tileLine(pick):'',curMode()!=='tile'?'Flow':(pick?WHO[pick.src.who]:'Claude'),MODE[curMode()]]]});
+    draft=null;txt.value='';$('#cands').innerHTML='';form.hidden=true;filter='open';document.querySelectorAll('.flt button').forEach(x=>x.classList.toggle('on',x.dataset.f==='open'));await refresh()}
+  catch(err){st.textContent='Не сохранилось: '+(err.code||err.message||err)}
+  $('#save').disabled=false;$('#save').textContent='Сохранить'};
+
+load();
+(async()=>{try{mcp=await window.claude?.use?.('mcp')}catch(e){mcp=null}
+  if(!mcp){items.innerHTML='<div class="empty">Нет доступа к Google Таблицам и Диску. Подключи их в claude.ai и разреши странице. Кадр смотреть можно.</div>';return}
+  items.innerHTML='<div class="empty">Читаю таблицу…</div>';await refresh();
+  setInterval(()=>{if(!document.hidden&&!openRep)refresh()},60000)})();
+window.__draft=v=>{draft=v;form.hidden=false;showCands()};
+
+thumb=id=>Promise.resolve('https://drive.google.com/thumbnail?id='+id+'&sz=w800');
+document.querySelector('#save').textContent='Готовая строка для таблицы';
+form.onsubmit=async e=>{e.preventDefault();const t=txt.value.trim();if(!t||!draft)return;
+  try{await readAll()}catch(_){}
+  const num=notes.reduce((m,n)=>Math.max(m,n.num||0),0)+1,G=game(draft);
+  const pick=cands[+(form.querySelector('input[name=cand]:checked')?.value||0)];
+  const all=cands.map((c,i)=>`${i+1}) ${c.src.label} — ${Math.round(c.cov*100)}%`).join('; ');
+  const row=[num,L.id,t,'открыта','','',G.gx,g(G.gx+G.gw),G.gy,g(G.gy+G.gh),draft.x,draft.y,draft.w,draft.h,stamp(),all,pick?tileLine(pick):'',curMode()!=='tile'?'Flow':(pick?WHO[pick.src.who]:'Claude'),MODE[curMode()]];
+  const tsv=row.map(v=>String(v).replace(/[\t\n]/g,' ')).join('\t');
+  let box=document.querySelector('#pubrow');if(!box){box=document.createElement('div');box.id='pubrow';form.appendChild(box)}
+  box.innerHTML='<div class="lh2" style="margin-top:10px">Скопируй строку и вставь в лист «Пометки» в первую пустую строку (колонка A):</div><textarea readonly style="min-height:90px;font-size:12px"></textarea><div class="row"><button type="button" class="pri">Скопировать</button><button type="button" data-dl="mark">Вырезка</button><button type="button" data-dl="clean">Чистый кадр</button><button type="button" data-dl="mask">Маска</button></div>';
+  const dd={...draft};box.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{const k=b.dataset.dl,a=document.createElement('a');a.href=cropCanvas(dd,k).toDataURL(k==='mask'?'image/png':'image/jpeg',.92);a.download=`review_${L.id}_${two(num)}${k==='mark'?'':'_'+k}.${k==='mask'?'png':'jpg'}`;a.click()});
+  const ta=box.querySelector('textarea');ta.value=tsv;box.querySelector('.pri').onclick=()=>{ta.select();try{navigator.clipboard.writeText(tsv)}catch(_){document.execCommand('copy')}st.textContent='Строка скопирована'}};
+
+}
+</script>
+</body></html>
