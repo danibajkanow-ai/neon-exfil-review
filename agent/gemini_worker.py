@@ -1,6 +1,6 @@
 # Gemini-художник: берёт открытые пометки «Кто правит» = Flow из таблицы, рисует через Gemini API, кладёт результат в inbox/.
 # Работает со способами «дорисовать на кадре» и «новый тайл» (нужны чистый кадр и маска в колонке T).
-import base64, csv, io, json, os, re, sys, urllib.request, urllib.parse
+import base64, csv, io, json, os, re, sys, urllib.request, urllib.parse, urllib.error
 from PIL import Image
 
 SHEET = '1aa0JZYS3xaTuVA5fhl6hlz88-fa86G_IvEuhduoij_I'
@@ -16,7 +16,9 @@ STYLE = ('Игра NEON EXFIL: 2D, строго вид сбоку, здание 
 
 def get(url, data=None, headers=None):
     req = urllib.request.Request(url, data=data, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=300) as r: return r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r: return r.read()
+    except urllib.error.HTTPError as e: raise RuntimeError('HTTP %s: %s' % (e.code, e.read()[:600].decode('utf-8', 'replace')))
 
 def notes():
     url = 'https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=0&sheet=%s&range=A2:T' % (SHEET, urllib.parse.quote('Пометки'))
