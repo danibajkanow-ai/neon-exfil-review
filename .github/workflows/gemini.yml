@@ -1,0 +1,32 @@
+name: Gemini рисует по пометкам
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'Номер пометки (пусто — все открытые для Flow)'
+        required: false
+permissions:
+  contents: write
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - name: Рисовать
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
+          ONLY_NOTE: ${{ inputs.note }}
+        run: python agent/gemini_worker.py
+      - name: Сдать в inbox
+        run: |
+          git config user.name "gemini-bot"
+          git config user.email "gemini-bot@users.noreply.github.com"
+          git add inbox
+          git diff --cached --quiet || (git commit -m "Gemini: новые картинки в inbox" && git push)
